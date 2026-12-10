@@ -43,6 +43,7 @@
     const notices = d.notices.notices.concat(((s && s.notices) || []).map(n => Object.assign({}, n, { id: "s-" + n.id })));
     const events = d.schedule.events.concat((s && s.events) || []);
     const classes = Object.assign({}, d.classes, {
+      season: (s && s.season) || d.classes.season,
       notice: (s && s.classNotice) || d.classes.notice,
       classes: d.classes.classes.map(k => {
         const o = s && s.classes && s.classes[k.id];
@@ -51,7 +52,17 @@
     });
     return { alert, notices, events, classes };
   }
+  // 기본 FAQ(data/faq.json)에 담당자 화면에서 추가한 FAQ를 더합니다.
+  let FAQ_NOW = null;
+  window.currentFaq = () => FAQ_NOW;
+  function mergeFaq(d, s) {
+    const extra = (s && s.faqs) || [];
+    const cats = d.faq.categories.concat(extra.map(f => f.cat).filter(c => !d.faq.categories.includes(c)));
+    return { categories: [...new Set(cats)], items: d.faq.items.concat(extra) };
+  }
   function render(d, s) {
+    FAQ_NOW = mergeFaq(d, s);
+    renderFaq(FAQ_NOW);
     const m = merge(d, s);
     renderAlert(m.alert);
     renderNotices(m.notices);
@@ -61,7 +72,6 @@
 
   ready.then(d => {
     render(d, cachedSheet());
-    renderFaq(d.faq);
     openFromHash();
     fetchSheet().then(s => { if (s) { render(d, s); openFromHash(); } });
   }).catch(err => {

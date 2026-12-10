@@ -6,7 +6,7 @@
  * 담당자가 바뀌면 시트의 '설정' 탭에서 메일 주소만 바꾸면 됩니다.
  */
 
-const SHEET = { inquiry: '문의', absence: '결석사유서', notice: '공지', event: '일정', settings: '설정' };
+const SHEET = { inquiry: '문의', absence: '결석사유서', notice: '공지', event: '일정', miss: '챗봇 질문', faq: 'FAQ', settings: '설정' };
 
 // 열 순서는 바꾸지 말고, 새 열은 맨 뒤에만 추가합니다(기존 자료와 맞추기 위해).
 const COLS = {
@@ -30,6 +30,12 @@ const COLS = {
     ['id', '번호'], ['date', '날짜'], ['time', '시간'], ['title', '일정'], ['cls', '반'], ['type', '종류'],
     ['place', '장소'], ['note', '비고'], ['tbd', '날짜 미정(Y)'],
   ],
+  miss: [
+    ['id', '번호'], ['at', '시각'], ['type', '구분'], ['question', '질문'], ['matched', '챗봇이 고른 답'], ['status', '처리'],
+  ],
+  faq: [
+    ['id', '번호'], ['cat', '분류'], ['q', '질문'], ['a', '답변'], ['keywords', '키워드(쉼표로 구분)'], ['examples', '실제 질문 예시'], ['at', '만든 시각'],
+  ],
 };
 
 const SETTINGS = [
@@ -45,8 +51,9 @@ const SETTINGS = [
   ['초급반 요일', '', ''], ['초급반 시간', '', ''],
   ['중급반 요일', '', ''], ['중급반 시간', '', ''],
   ['고급반 요일', '', ''], ['고급반 시간', '', ''],
+  ['학년도', '@season', '페이지의 학년도 표기(예: 2027학년도). 학년도 전환 때 바뀝니다'],
 ];
-const PAGE_KEYS = ['알림 띠 문구', '알림 띠 종료일', '반 안내 문구', '초급반 요일', '초급반 시간', '중급반 요일', '중급반 시간', '고급반 요일', '고급반 시간'];
+const PAGE_KEYS = ['학년도', '알림 띠 문구', '알림 띠 종료일', '반 안내 문구', '초급반 요일', '초급반 시간', '중급반 요일', '중급반 시간', '고급반 요일', '고급반 시간'];
 
 const REQUIRED = {
   inquiry: ['parentName', 'phone', 'cls', 'message'],
@@ -87,6 +94,7 @@ function setup() {
   SETTINGS.forEach(([k, v, d]) => {
     if (have.includes(k)) return;
     if (v === '@me') v = me;
+    if (v === '@season') v = currentSeason_();
     if (v === '@folder') v = DriveApp.createFolder('발명센터 결석사유서 증빙자료').getId();
     st.appendRow([k, String(v), d]);
   });
@@ -162,6 +170,7 @@ function publicContent_() {
   if (hit) return JSON.parse(hit);
   const s = settingsMap_();
   const out = {
+    season: s['학년도'] || '',
     alert: { text: s['알림 띠 문구'] || '', until: s['알림 띠 종료일'] || '' },
     classNotice: s['반 안내 문구'] || '',
     classes: {
@@ -170,6 +179,9 @@ function publicContent_() {
       '고급': { day: s['고급반 요일'] || '', time: s['고급반 시간'] || '' },
     },
     notices: rows_('notice').filter(n => n.title).map(n => ({ id: n.id, date: n.date, pinned: n.pinned === 'Y', tag: n.tag, title: n.title, body: n.body })),
+    faqs: rows_('faq').filter(f => f.q && f.a).map(f => ({ id: 's-' + f.id, cat: f.cat || '기타', q: f.q, a: f.a,
+      keywords: String(f.keywords || '').split(',').map(x => x.trim()).filter(Boolean),
+      examples: String(f.examples || '').split('\n').map(x => x.trim()).filter(Boolean) })),
     events: rows_('event').filter(e => e.title && e.date).map(e => ({ date: e.date, time: e.time, title: e.title, cls: e.cls || '전체', type: e.type || '행사', place: e.place, note: e.note, tbd: e.tbd === 'Y' })),
   };
   cache.put('content', JSON.stringify(out), 60);
@@ -184,6 +196,7 @@ function doPost(e) {
   try {
     const body = JSON.parse(e.postData.contents);
     if (body.kind === 'lookup') return json_(lookup_(body));
+    if (body.kind === 'miss') return json_(logMiss_(body));
     const kind = body.kind;
     if (kind !== 'inquiry' && kind !== 'absence') return json_({ ok: false, error: 'bad kind' });
     if (body.website) return json_({ ok: true, id: '' }); // 자동 등록 봇
@@ -219,6 +232,25 @@ function doPost(e) {
     console.error(err);
     return json_({ ok: false, error: 'server' });
   }
+}
+
+/** 챗봇이 답을 못 찾았거나 '도움이 안 됐어요'를 누른 질문 기록 (개인정보는 가려서 저장) */
+function logMiss_(body) {
+  const q = mask_(String(body.question || '').trim().slice(0, 200));
+  if (!q || body.website) return { ok: true };
+  const props = PropertiesService.getScriptProperties();
+  const key = 'miss-' + now_('yyyyMMdd');
+  const n = Number(props.getProperty(key) || 0);
+  if (n >= 300) return { ok: true };
+  props.setProperty(key, String(n + 1));
+  append_('miss', { id: 'M' + now_('yyMMddHHmmss') + Math.floor(Math.random() * 90 + 10), at: now_(),
+    type: body.type === 'unhelpful' ? '도움 안 됨' : '못 찾음', question: clean_(q), matched: clean_(String(body.matched || '').slice(0, 100)), status: '' });
+  return { ok: true };
+}
+function mask_(s) {
+  return s.replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '(이메일)')
+          .replace(/0\d{1,2}[-\s.]?\d{3,4}[-\s.]?\d{4}/g, '(전화번호)')
+          .replace(/\d{6}[-\s]?\d{7}/g, '(번호)');
 }
 
 function lookup_(body) {
@@ -315,6 +347,10 @@ function adminLoad() {
     notices: rows_('notice').map(strip).sort((a, b) => String(b.date).localeCompare(a.date)),
     events: rows_('event').map(strip).sort((a, b) => String(a.date).localeCompare(b.date)),
     page,
+    misses: rows_('miss').filter(m => !m.status).map(strip).reverse(),
+    faqs: rows_('faq').map(strip),
+    archives: archives_(),
+    sheetUrl: SpreadsheetApp.getActive().getUrl(),
   };
 }
 
@@ -391,4 +427,149 @@ function deleteRow_(kind, id) {
   const hit = rows_(kind).find(r => r.id === String(id));
   if (!hit) throw new Error('항목을 찾을 수 없습니다.');
   sheet_(kind).deleteRow(hit._row);
+}
+
+/* ------------------------------------------------------------------ */
+/* FAQ 개선                                                              */
+/* ------------------------------------------------------------------ */
+function adminSaveFaq(f, missIds) {
+  assertAdmin_();
+  if (!f || !clean_(f.q) || !clean_(f.a)) throw new Error('질문과 답변을 입력해 주세요.');
+  const data = { cat: clean_(f.cat) || '기타', q: clean_(f.q), a: clean_(f.a), keywords: clean_(f.keywords), examples: clean_(f.examples) };
+  if (f.id) update_('faq', f.id, data);
+  else append_('faq', Object.assign({ id: newId_('faq', 'F'), at: now_() }, data));
+  if (missIds && missIds.length) markMiss_(missIds, 'FAQ 추가');
+  clearContentCache_();
+  return true;
+}
+function adminDeleteFaq(id) { assertAdmin_(); deleteRow_('faq', id); clearContentCache_(); return true; }
+function adminDismissMiss(ids) { assertAdmin_(); markMiss_(ids, '넘김'); return true; }
+function markMiss_(ids, label) {
+  const set = new Set(ids.map(String));
+  const sh = sheet_('miss'), col = COLS.miss.findIndex(c => c[0] === 'status') + 1;
+  rows_('miss').forEach(r => { if (set.has(r.id)) sh.getRange(r._row, col).setValue(label); });
+}
+
+/* ------------------------------------------------------------------ */
+/* 학년도 전환                                                            */
+/* ------------------------------------------------------------------ */
+const ARCHIVE_KEY = 'archives';
+function archives_() {
+  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(ARCHIVE_KEY) || '[]'); } catch (e) { return []; }
+}
+function saveArchives_(list) { PropertiesService.getScriptProperties().setProperty(ARCHIVE_KEY, JSON.stringify(list)); }
+
+function currentSeason_() {
+  const s = setting_('학년도');
+  if (s) return s;
+  const d = new Date(); return (d.getMonth() >= 11 ? d.getFullYear() + 1 : d.getFullYear()) + '학년도';
+}
+
+/** 전환하면 무엇이 바뀌는지 미리 보기 */
+function adminTransitionPreview(newSeason) {
+  assertAdmin_();
+  const ns = String(newSeason || '').trim();
+  if (!/^\d{4}학년도$/.test(ns)) throw new Error('새 학년도를 "2028학년도"처럼 적어 주세요.');
+  const old = currentSeason_();
+  if (ns === old) throw new Error('지금 학년도와 같습니다.');
+  const folder = evidenceFolder_();
+  let files = 0; if (folder) { const it = folder.getFiles(); while (it.hasNext()) { it.next(); files++; } }
+  return {
+    old, next: ns,
+    notices: rows_('notice').length, events: rows_('event').length,
+    inquiry: rows_('inquiry').length, absence: rows_('absence').length,
+    misses: rows_('miss').length, files,
+    purgeAfter: purgeDate_(ns),
+  };
+}
+function purgeDate_(ns) { return ns.slice(0, 4) + '-03-31'; }
+function evidenceFolder_() { const id = setting_('증빙자료 폴더 ID'); try { return id ? DriveApp.getFolderById(id) : null; } catch (e) { return null; } }
+
+/** 전환 실행: 보관 파일 만들기 → 옮기기 → 비우기 */
+function adminTransition(newSeason, confirmText) {
+  assertAdmin_();
+  const p = adminTransitionPreview(newSeason);
+  if (String(confirmText).trim() !== p.old + ' 마무리') throw new Error(`확인 문구를 "${p.old} 마무리"로 정확히 적어 주세요.`);
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    const ss = SpreadsheetApp.getActive();
+    const archive = SpreadsheetApp.create(`발명센터 보관_${p.old}`);
+    const parent = DriveApp.getFileById(ss.getId()).getParents();
+    if (parent.hasNext()) DriveApp.getFileById(archive.getId()).moveTo(parent.next());
+    ['notice', 'event', 'inquiry', 'absence', 'miss', 'faq'].forEach(kind => {
+      const copy = sheet_(kind).copyTo(archive);
+      copy.setName(SHEET[kind]);
+    });
+    const blank = archive.getSheetByName('시트1') || archive.getSheetByName('Sheet1');
+    if (blank) archive.deleteSheet(blank);
+
+    // 증빙자료는 학년도 하위 폴더로
+    const folder = evidenceFolder_();
+    let sub = null;
+    if (folder) {
+      sub = folder.createFolder(p.old);
+      const it = folder.getFiles();
+      while (it.hasNext()) it.next().moveTo(sub);
+    }
+
+    // 지난 학년도 내용 비우기 (FAQ는 다음 해에도 쓰므로 남김)
+    ['notice', 'event', 'inquiry', 'absence', 'miss'].forEach(kind => {
+      const sh = sheet_(kind); const n = sh.getLastRow() - 1;
+      if (n > 0) sh.deleteRows(2, n);
+    });
+    setSettings_({ '학년도': p.next, '알림 띠 문구': '', '알림 띠 종료일': '', '반 안내 문구': '',
+      '초급반 요일': '', '초급반 시간': '', '중급반 요일': '', '중급반 시간': '', '고급반 요일': '', '고급반 시간': '' });
+
+    const list = archives_();
+    list.unshift({ season: p.old, fileId: archive.getId(), url: archive.getUrl(), folderId: sub ? sub.getId() : '', purgeAfter: p.purgeAfter, purged: false, at: now_() });
+    saveArchives_(list);
+    clearContentCache_();
+    return { url: archive.getUrl() };
+  } finally { lock.releaseLock(); }
+}
+
+/** 보관본의 문의·결석사유서와 증빙자료 파기 */
+function adminPurge(fileId) {
+  assertAdmin_();
+  const list = archives_();
+  const a = list.find(x => x.fileId === fileId);
+  if (!a) throw new Error('보관 기록을 찾을 수 없습니다.');
+  const ss = SpreadsheetApp.openById(fileId);
+  [SHEET.inquiry, SHEET.absence].forEach(name => {
+    const sh = ss.getSheetByName(name);
+    if (sh) { const n = sh.getLastRow() - 1; if (n > 0) sh.deleteRows(2, n); sh.getRange(2, 1).setValue(`${now_('yyyy-MM-dd')} 파기함`); }
+  });
+  if (a.folderId) {
+    try {
+      const f = DriveApp.getFolderById(a.folderId);
+      const it = f.getFiles(); while (it.hasNext()) it.next().setTrashed(true);
+      f.setTrashed(true);
+    } catch (e) { console.error(e); }
+  }
+  a.purged = true; a.purgedAt = now_();
+  saveArchives_(list);
+  return true;
+}
+
+/* ------------------------------------------------------------------ */
+/* 인수인계                                                              */
+/* ------------------------------------------------------------------ */
+function adminHandover(email, removeMe) {
+  assertAdmin_();
+  const em = String(email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) throw new Error('메일 주소를 확인해 주세요.');
+  const me = currentUser_();
+  const s = settingsMap_();
+  const upd = (cur) => {
+    let l = list_(cur || '');
+    if (!l.includes(em)) l.push(em);
+    if (removeMe) l = l.filter(x => x !== me);
+    return l.join(', ');
+  };
+  setSettings_({ '알림 받을 메일': upd(s['알림 받을 메일']), '관리 화면 허용 계정': upd(s['관리 화면 허용 계정']) });
+  const ss = SpreadsheetApp.getActive();
+  ss.addEditor(em);
+  const folder = evidenceFolder_(); if (folder) folder.addEditor(em);
+  archives_().forEach(a => { try { DriveApp.getFileById(a.fileId).addEditor(em); } catch (e) {} });
+  return true;
 }

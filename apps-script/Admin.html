@@ -48,6 +48,12 @@ textarea{resize:vertical}
 .help{color:var(--mute);font-size:13px;margin:-4px 0 10px}
 a{color:var(--blue)}
 .empty{color:var(--mute);text-align:center;padding:30px 0}
+.count{background:var(--red);color:#fff;border-radius:999px;padding:0 7px;font-size:12px;margin-left:4px}
+.warnbox{background:#fde4e1;color:var(--red);border-radius:12px;padding:10px 14px;margin-bottom:12px;font-weight:700}
+.grp{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:6px}
+.grp input{width:20px;height:20px;min-height:0;margin-top:3px}
+.sum{background:var(--card);border-radius:10px;padding:10px 14px;margin:10px 0}
+.sum li{margin:2px 0}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:10px;padding:10px 16px;z-index:9;display:none}
 @media(max-width:560px){.grid2{grid-template-columns:1fr}.stat b{font-size:24px}}
 </style>
@@ -66,8 +72,11 @@ a{color:var(--blue)}
     <button data-tab="notice" aria-pressed="false">공지</button>
     <button data-tab="event" aria-pressed="false">일정</button>
     <button data-tab="page" aria-pressed="false">알림 띠·반 시간</button>
+    <button data-tab="miss" aria-pressed="false">챗봇 질문<span class="count" id="c-miss" hidden></span></button>
+    <button data-tab="year" aria-pressed="false">학년도 전환·인수인계</button>
     <button id="reload">새로고침</button>
   </div>
+  <div id="banner"></div>
   <div id="view"><p class="empty">불러오는 중…</p></div>
 </main>
 <div class="toast" id="toast"></div>
@@ -97,12 +106,15 @@ async function load() {
   $('#s-inq').textContent = D.counts.inquiryOpen; $('#s-inq').parentNode.classList.toggle('hot', D.counts.inquiryOpen > 0);
   $('#s-abs').textContent = D.counts.absenceOpen; $('#s-abs').parentNode.classList.toggle('hot', D.counts.absenceOpen > 0);
   $('#s-today').textContent = D.counts.today;
+  const mc = $('#c-miss'); mc.hidden = !D.misses.length; mc.textContent = D.misses.length;
+  const due = D.archives.filter(a => !a.purged && today() > a.purgeAfter);
+  $('#banner').innerHTML = due.map(a => `<div class="warnbox">⚠ ${esc(a.season)} 문의·결석사유서 파기 기한(${esc(a.purgeAfter)})이 지났어요. '학년도 전환·인수인계' 탭에서 파기해 주세요.</div>`).join('');
   draw();
 }
-function setTab(t) { tab = t; editing = null; document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === t)); draw(); window.scrollTo(0, 0); }
+function setTab(t) { tab = t; editing = null; preview = null; picked = new Set(); document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === t)); draw(); window.scrollTo(0, 0); }
 function draw() {
   if (!D) return;
-  ({ inquiry: drawInquiry, absence: drawAbsence, notice: drawNotice, event: drawEvent, page: drawPage })[tab]();
+  ({ inquiry: drawInquiry, absence: drawAbsence, notice: drawNotice, event: drawEvent, page: drawPage, miss: drawMiss, year: drawYear })[tab]();
 }
 const filterChips = () => `<div class="chips"><button data-filter="open" aria-pressed="${filter === 'open'}">미처리</button><button data-filter="all" aria-pressed="${filter === 'all'}">전체</button></div>`;
 
@@ -188,7 +200,8 @@ function drawEvent() {
 function drawPage() {
   const p = D.page;
   const f = (k, ph = '') => `<input data-k="${esc(k)}" value="${esc(p[k])}" placeholder="${esc(ph)}">`;
-  $('#view').innerHTML = `<div class="panel"><h2>맨 위 알림 띠</h2>
+  $('#view').innerHTML = `<div class="panel"><h2>학년도</h2><label>페이지에 보이는 학년도${f('학년도', '예: 2027학년도')}</label></div>
+    <div class="panel"><h2>맨 위 알림 띠</h2>
     <p class="help">비워 두면 알림 띠가 GitHub 쪽 기본 알림(있을 때)으로 보입니다. 종료일이 지나면 저절로 사라집니다.</p>
     <label>문구<textarea data-k="알림 띠 문구" rows="2" placeholder="예: 이번 주 목요일 고급반은 학교 행사로 휴강합니다.">${esc(p['알림 띠 문구'])}</textarea></label>
     <label>종료일<input type="date" data-k="알림 띠 종료일" value="${esc(p['알림 띠 종료일'])}"></label></div>
@@ -201,6 +214,116 @@ function drawPage() {
     e.target.disabled = true;
     const page = {}; document.querySelectorAll('[data-k]').forEach(el => page[el.dataset.k] = el.value);
     try { await call('adminSavePage', page); toast('저장했습니다'); await load(); } catch (err) { toast(err.message); e.target.disabled = false; }
+  };
+}
+
+/* ---------- 챗봇 질문·FAQ ---------- */
+const normQ = s => String(s).toLowerCase().replace(/[\s.,!?~·'"()\-_/]+/g, '');
+let picked = new Set();
+function drawMiss() {
+  const groups = {};
+  D.misses.forEach(m => { const k = normQ(m.question); (groups[k] = groups[k] || []).push(m); });
+  const list = Object.values(groups).sort((a, b) => b.length - a.length);
+  const f = editing || { cat: '출결', q: '', a: '', keywords: '', examples: '' };
+  const cats = ['출결', '서류', '수업', '선발·수료', '기타'];
+  $('#view').innerHTML = `<div class="panel"><h2>챗봇이 답하지 못한 질문 (${D.misses.length})</h2>
+    <p class="help">학부모가 챗봇에 물었는데 답을 못 찾았거나 "도움이 안 됐어요"를 누른 질문이에요. 전화번호·이메일은 자동으로 가려져 저장됩니다.</p>
+    ${list.length ? list.map(g => `<label class="grp"><input type="checkbox" data-ids="${esc(g.map(m => m.id).join(','))}"${g.some(m => picked.has(m.id)) ? ' checked' : ''}><span><b>${esc(g[0].question)}</b> ${g.length > 1 ? `<span class="tag">${g.length}번</span>` : ''}<br><span class="meta">${esc(g[0].type)}${g[0].matched ? ' · 챗봇이 고른 답: ' + esc(g[0].matched) : ''} · ${esc(g[0].at)}</span></span></label>`).join('') : '<p class="empty">모인 질문이 없어요. 👍</p>'}
+    ${list.length ? '<div class="act"><button class="btn" id="m-make">선택한 질문으로 FAQ 만들기</button><button class="btn ghost" id="m-skip">선택한 질문 넘기기</button></div>' : ''}</div>
+    <div class="panel" id="faqForm"><h2>${f.id ? 'FAQ 고치기' : 'FAQ 추가'}</h2>
+    <p class="help">저장하면 1분 안에 챗봇과 FAQ 목록에 나타납니다. 키워드는 학부모가 쓸 만한 낱말을 쉼표로 적어 주세요(예: 결석, 아파서, 병원).</p>
+    <label>분류<select id="f-cat">${cats.map(c => `<option${c === f.cat ? ' selected' : ''}>${c}</option>`).join('')}</select></label>
+    <label>질문<input id="f-q" maxlength="100" value="${esc(f.q)}"></label>
+    <label>답변 (**굵게** 가능)<textarea id="f-a" rows="5">${esc(f.a)}</textarea></label>
+    <label>키워드<input id="f-k" value="${esc(f.keywords)}"></label>
+    <label>실제 질문 예시 (한 줄에 하나, 챗봇이 비슷한 질문을 찾는 데 씁니다)<textarea id="f-e" rows="3">${esc(f.examples)}</textarea></label>
+    <div class="act"><button class="btn" id="f-save">${f.id ? '고친 내용 저장' : 'FAQ 저장'}</button>${f.id || picked.size ? '<button class="btn ghost" id="f-cancel">취소</button>' : ''}</div></div>
+    <div class="panel"><h2>여기서 추가한 FAQ (${D.faqs.length})</h2><p class="help">기본 FAQ는 Claude가 관리해요. 고칠 내용은 Claude에게 말씀해 주세요.</p>
+    ${D.faqs.length ? D.faqs.map(x => `<article class="item" data-id="${esc(x.id)}"><div class="top"><span><span class="tag">${esc(x.cat)}</span> <b>${esc(x.q)}</b></span></div><div class="msg">${esc(x.a)}</div><div class="act"><button class="btn ghost" data-act="edit-faq">고치기</button><button class="btn danger" data-act="del-faq">삭제</button></div></article>`).join('') : '<p class="empty">아직 없어요.</p>'}</div>`;
+  const checkedIds = () => [...document.querySelectorAll('.grp input:checked')].flatMap(i => i.dataset.ids.split(','));
+  const checkedQs = () => [...document.querySelectorAll('.grp input:checked')].map(i => i.parentNode.querySelector('b').textContent);
+  if ($('#m-make')) $('#m-make').onclick = () => {
+    const ids = checkedIds(); if (!ids.length) return toast('질문을 먼저 골라 주세요');
+    picked = new Set(ids); const qs = checkedQs();
+    editing = { cat: '기타', q: qs[0], a: '', keywords: '', examples: qs.join('\n') };
+    draw(); $('#faqForm').scrollIntoView(); $('#f-a').focus();
+  };
+  if ($('#m-skip')) $('#m-skip').onclick = async e => {
+    const ids = checkedIds(); if (!ids.length) return toast('질문을 먼저 골라 주세요');
+    e.target.disabled = true;
+    try { await call('adminDismissMiss', ids); toast('넘겼습니다'); picked = new Set(); await load(); } catch (err) { toast(err.message); e.target.disabled = false; }
+  };
+  $('#f-save').onclick = async e => {
+    e.target.disabled = true;
+    try {
+      await call('adminSaveFaq', { id: f.id || '', cat: $('#f-cat').value, q: $('#f-q').value, a: $('#f-a').value, keywords: $('#f-k').value, examples: $('#f-e').value }, [...picked]);
+      editing = null; picked = new Set(); toast('FAQ를 저장했습니다'); await load();
+    } catch (err) { toast(err.message); e.target.disabled = false; }
+  };
+  if ($('#f-cancel')) $('#f-cancel').onclick = () => { editing = null; picked = new Set(); draw(); };
+}
+
+/* ---------- 학년도 전환·인수인계 ---------- */
+let preview = null;
+function drawYear() {
+  const cur = D.page['학년도'] || '(아직 정하지 않음)';
+  const y = parseInt(cur, 10);
+  const next = isNaN(y) ? '' : (y + 1) + '학년도';
+  $('#view').innerHTML = `<div class="panel"><h2>학년도 전환</h2>
+    <p class="help">지금 학년도: <b>${esc(cur)}</b>. 수료식이 끝나고 새 학년도를 준비할 때 한 번 실행해요.</p>
+    <ul class="sum" style="padding-left:28px">
+      <li>지난 학년도 공지·일정·문의·결석사유서·챗봇 질문을 <b>보관용 시트 파일</b>로 옮기고, 이 시트에서는 비워요. (FAQ는 남겨요)</li>
+      <li>문의·결석사유서는 보관 파일에 <b>3월 31일까지</b>만 두고, 그 뒤 아래 '파기' 버튼으로 지워요.</li>
+      <li>결석사유서 증빙 파일은 학년도 이름의 하위 폴더로 옮겨요.</li>
+      <li>알림 띠, 반 요일·시간, 반 안내 문구를 비우고 페이지의 학년도 표기를 바꿔요.</li>
+    </ul>
+    ${cur.startsWith('(') ? '<p class="help">먼저 "알림 띠·반 시간" 탭에서 지금 학년도를 적어 주세요.</p>' : ''}
+    <label>새 학년도<input id="y-next" value="${esc(preview ? preview.next : next)}" placeholder="2028학년도"></label>
+    <div class="act"><button class="btn ghost" id="y-preview">무엇이 바뀌는지 미리 보기</button></div>
+    ${preview ? `<div class="sum"><b>${esc(preview.old)} → ${esc(preview.next)}</b><ul>
+      <li>공지 ${preview.notices}건, 일정 ${preview.events}건 → 보관 파일로</li>
+      <li>문의 ${preview.inquiry}건, 결석사유서 ${preview.absence}건 → 보관 파일로 (${esc(preview.purgeAfter)} 이후 파기)</li>
+      <li>챗봇 질문 ${preview.misses}건 → 보관 파일로</li>
+      <li>증빙 파일 ${preview.files}개 → '${esc(preview.old)}' 폴더로</li></ul>
+      <label>실행하려면 <b>${esc(preview.old)} 마무리</b>라고 적어 주세요<input id="y-confirm"></label>
+      <div class="act"><button class="btn danger" id="y-run">학년도 전환 실행</button></div></div>` : ''}
+  </div>
+  <div class="panel"><h2>보관 파일</h2>
+    ${D.archives.length ? D.archives.map(a => `<article class="item"><div class="top"><b>${esc(a.season)}</b><span class="meta">${esc(a.at)} 전환</span></div>
+      <p><a href="${esc(a.url)}">보관 파일 열기</a> · 파기 기한 ${esc(a.purgeAfter)} ${a.purged ? `· <b>파기 완료 (${esc(a.purgedAt)})</b>` : ''}</p>
+      ${a.purged ? '' : `<div class="act"><button class="btn danger" data-purge="${esc(a.fileId)}">문의·결석사유서·증빙 파기</button></div>`}</article>`).join('') : '<p class="empty">아직 전환한 학년도가 없어요.</p>'}
+  </div>
+  <div class="panel"><h2>인수인계</h2>
+    <p class="help">후임 교사의 학교 메일을 넣으면 알림 메일과 담당자 화면 권한에 추가되고, 이 시트·증빙 폴더·보관 파일이 편집자로 공유돼요.</p>
+    <label>후임 교사 학교 메일<input id="h-mail" type="email"></label>
+    <label class="check"><input type="checkbox" id="h-me"> 내 계정은 알림·담당자 권한에서 빼기</label>
+    <div class="act"><button class="btn" id="h-run">인수인계 등록</button></div>
+    <div class="sum"><b>함께 해 주세요</b><ul>
+      <li>안내 페이지(GitHub 저장소): 저장소 Settings → Collaborators에 후임 GitHub 계정 추가, 또는 Settings → Transfer ownership</li>
+      <li>접수용 웹 앱은 처음 배포한 계정 권한으로 돌아가요. 그 계정을 더 쓰지 않게 되면 후임이 Apps Script에서 다시 배포하고 페이지 설정(js/config.js)의 주소를 바꿔야 해요.</li>
+      <li><a href="${esc(D.sheetUrl)}">이 시트 열기</a> · README의 '인수인계' 항목 참고</li></ul></div>
+  </div>`;
+  $('#y-preview').onclick = async e => {
+    e.target.disabled = true;
+    try { preview = await call('adminTransitionPreview', $('#y-next').value); draw(); } catch (err) { toast(err.message); e.target.disabled = false; }
+  };
+  if ($('#y-run')) $('#y-run').onclick = async e => {
+    if (!confirm(`${preview.old}을 마무리하고 ${preview.next}로 전환할까요?`)) return;
+    e.target.disabled = true; e.target.textContent = '전환 중… (1분 정도 걸려요)';
+    try { await call('adminTransition', preview.next, $('#y-confirm').value); preview = null; toast('전환했습니다'); await load(); }
+    catch (err) { toast(err.message); e.target.disabled = false; e.target.textContent = '학년도 전환 실행'; }
+  };
+  document.querySelectorAll('[data-purge]').forEach(b => b.onclick = async () => {
+    if (!confirm('보관 파일의 문의·결석사유서를 지우고 증빙 파일을 휴지통으로 보낼까요? 되돌릴 수 없습니다.')) return;
+    b.disabled = true;
+    try { await call('adminPurge', b.dataset.purge); toast('파기했습니다'); await load(); } catch (err) { toast(err.message); b.disabled = false; }
+  });
+  $('#h-run').onclick = async e => {
+    const mail = $('#h-mail').value.trim(); if (!mail) return toast('메일을 적어 주세요');
+    if (!confirm(`${mail} 계정을 담당자로 등록하고 시트·폴더를 공유할까요?`)) return;
+    e.target.disabled = true;
+    try { await call('adminHandover', mail, $('#h-me').checked); toast('등록했습니다'); if ($('#h-me').checked) location.reload(); else await load(); }
+    catch (err) { toast(err.message); e.target.disabled = false; }
   };
 }
 
@@ -221,6 +344,13 @@ $('#view').addEventListener('click', async e => {
   const card = b.closest('.item'), id = card && card.dataset.id, act = b.dataset.act;
   if (act === 'edit-notice') { editing = D.notices.find(x => x.id === id); draw(); window.scrollTo(0, 0); return; }
   if (act === 'edit-event') { editing = D.events.find(x => x.id === id); draw(); window.scrollTo(0, 0); return; }
+  if (act === 'edit-faq') { editing = D.faqs.find(x => x.id === id); draw(); $('#faqForm').scrollIntoView(); return; }
+  if (act === 'del-faq') {
+    if (!confirm('이 FAQ를 삭제할까요?')) return;
+    b.disabled = true;
+    try { await call('adminDeleteFaq', id); toast('삭제했습니다'); await load(); } catch (err) { toast(err.message); b.disabled = false; }
+    return;
+  }
   if (act === 'del-notice' || act === 'del-event') {
     if (!confirm('삭제할까요? 되돌릴 수 없습니다.')) return;
     b.disabled = true;
