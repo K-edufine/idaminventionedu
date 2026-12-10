@@ -287,11 +287,32 @@
       const j = await r.json();
       if (!j.ok) { out.innerHTML = '<p class="form-msg err">접수번호나 전화번호 뒤 4자리가 맞지 않습니다.</p>'; return; }
       out.innerHTML = `<div class="answer-card"><p class="muted small">${esc(j.id)} · ${esc(j.at)} 접수</p><div class="q">${esc(j.message)}</div>` +
-        (j.answer ? `<p class="muted small">답변 (${esc(j.answeredAt)})</p><div class="a">${esc(j.answer)}</div>` : '<p class="form-msg">아직 답변이 등록되지 않았습니다. 확인 후 답변드리겠습니다.</p>') + `</div>`;
+        (j.answer ? (markSeen(j.id), $("#ansAlert").hidden = true, "") + `<p class="muted small">답변 (${esc(j.answeredAt)})</p><div class="a">${esc(j.answer)}</div>` : '<p class="form-msg">아직 답변이 등록되지 않았습니다. 확인 후 답변드리겠습니다.</p>') + `</div>`;
     } catch (err) { console.error(err); out.innerHTML = '<p class="form-msg err">확인하지 못했습니다. 잠시 후 다시 시도해 주세요.</p>'; }
   }
+  // 이 기기에서 보낸 문의에 새 답변이 달렸는지 확인해 맨 위에 알려 줍니다.
+  async function checkNewAnswers() {
+    const mine = getMine().filter(m => !m.seen).slice(0, 3);
+    for (const m of mine) {
+      try {
+        const r = await fetch(CFG.SUBMIT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ kind: "lookup", id: m.id, phone4: m.phone4 }) });
+        const j = await r.json();
+        if (j.ok && j.answer) {
+          $("#ansAlertText").textContent = `문의하신 내용(${m.id})에 답변이 도착했어요. 눌러서 확인해 주세요.`;
+          $("#ansAlertText").onclick = () => setTimeout(() => lookup(m.id, m.phone4), 0);
+          $("#ansAlert").hidden = false;
+          return;
+        }
+      } catch (e) { return; }
+    }
+  }
+  function markSeen(id) {
+    try { localStorage.setItem(MINE, JSON.stringify(getMine().map(m => m.id === id ? Object.assign({}, m, { seen: true }) : m))); } catch (e) {}
+  }
+
   if (CFG.SUBMIT_URL && CFG.INQUIRY_OPEN !== false) {
     drawMine();
+    setTimeout(checkNewAnswers, 1500);
     $("#answerForm").addEventListener("submit", e => {
       e.preventDefault();
       const f = e.target;
