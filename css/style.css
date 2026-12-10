@@ -28,6 +28,7 @@ a{color:var(--blue)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 
 /* 알림 띠 */
+[hidden]{display:none!important}
 .alert{display:flex;align-items:center;gap:10px;background:var(--sun);color:#1a1a1a;padding:10px max(4vw,16px);font-weight:700}
 .alert a{color:inherit;text-decoration:none;flex:1}
 .alert a:hover{text-decoration:underline}
