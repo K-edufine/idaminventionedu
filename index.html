@@ -21,6 +21,7 @@
 </div>
 
 <header class="hero">
+  <div class="wrap admin-row"><a id="adminTop" class="admin-btn" href="#">🔒 담당자</a></div>
   <div class="wrap hero-in">
     <div>
       <p class="kicker">경기도동두천양주교육지원청 부설</p>
@@ -35,7 +36,7 @@
 </header>
 
 <nav class="nav" aria-label="바로가기"><div class="wrap nav-in">
-  <a href="#notices">공지</a><a href="#classes">반별 수업</a><a href="#schedule">일정</a><a href="#faq">FAQ</a><a href="#contact">문의</a><a href="#absence">결석사유서</a>
+  <a href="#notices">공지</a><a href="#classes">반별 수업</a><a href="#schedule">일정</a><a href="#faq">FAQ</a><a href="#contact">문의</a><a href="#answer">답변 확인</a><a href="#absence">결석사유서</a>
 </div></nav>
 
 <main>
@@ -100,6 +101,7 @@
       <div class="closed" hidden>문의 접수 준비 중입니다. 급한 일은 전화로 연락해 주세요.</div>
       <label>보호자 성함 <input name="parentName" required maxlength="30" autocomplete="name"></label>
       <label>연락받을 전화번호 <input name="phone" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"></label>
+      <label>이메일 (선택 · 남기시면 답변을 메일로도 보내 드려요) <input name="email" type="email" maxlength="100" autocomplete="email"></label>
       <label>관련 반
         <select name="cls" required>
           <option value="">선택해 주세요</option><option>초급반</option><option>중급반</option><option>고급반</option><option>지원·선발 관련</option><option>기타</option>
@@ -108,7 +110,7 @@
       <label>문의 내용 <textarea name="message" required maxlength="1000" rows="5" placeholder="학생 이름과 소속 학교를 함께 적어 주시면 빠르게 확인할 수 있어요."></textarea></label>
       <label class="hp" aria-hidden="true">비워 두세요 <input name="website" tabindex="-1" autocomplete="off"></label>
       <details class="consent-detail"><summary>개인정보 수집·이용 안내</summary>
-        <p>수집 항목: 보호자 성함, 전화번호, 문의 내용 · 목적: 문의 확인 및 회신 · 보유 기간: 해당 학년도 말까지 보관 후 파기 · 동의하지 않으실 수 있으며, 이 경우 전화로 문의해 주세요.</p>
+        <p>수집 항목: 보호자 성함, 전화번호, 이메일(선택), 문의 내용 · 목적: 문의 확인 및 회신 · 보유 기간: 해당 학년도 말까지 보관 후 파기 · 동의하지 않으실 수 있으며, 이 경우 전화로 문의해 주세요.</p>
       </details>
       <label class="check"><input type="checkbox" name="agree" required> 개인정보 수집·이용에 동의합니다.</label>
       <button class="btn" type="submit">문의 보내기</button>
@@ -116,7 +118,25 @@
     </form>
   </div></section>
 
-  <section id="absence" class="band tint"><div class="wrap two">
+  <section id="answer" class="band tint"><div class="wrap two">
+    <div>
+      <h2>답변 확인</h2>
+      <p class="lead">문의를 보낼 때 받은 <b>접수번호</b>와 <b>전화번호 뒤 4자리</b>를 넣으면 담당 교사의 답변을 볼 수 있어요.</p>
+      <div id="myList"></div>
+    </div>
+    <div>
+      <form id="answerForm" class="form" novalidate>
+        <div class="row">
+          <label>접수번호 <input name="rid" required maxlength="20" placeholder="Q261210-1234" autocapitalize="characters"></label>
+          <label>전화번호 뒤 4자리 <input name="p4" required pattern="[0-9]{4}" maxlength="4" inputmode="numeric"></label>
+        </div>
+        <button class="btn" type="submit">답변 보기</button>
+      </form>
+      <div id="answerOut" aria-live="polite"></div>
+    </div>
+  </div></section>
+
+  <section id="absence" class="band"><div class="wrap two">
     <div>
       <h2>결석사유서 제출</h2>
       <p class="lead">결석했거나 결석할 예정이면 사유서를 내 주세요. 공결 인정 사유(발명대회 참가, 공문에 따른 학교 행사, 경조사)는 증빙자료를 함께 첨부해 주세요.</p>

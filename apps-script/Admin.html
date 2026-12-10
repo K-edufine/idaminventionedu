@@ -3,94 +3,225 @@
 <head>
 <base target="_blank">
 <style>
-:root{--ink:#18213a;--mute:#5a6480;--deep:#16306f;--sun:#ffc21a;--line:#e3e7f0;--card:#f4f6fb;--red:#c8372d;--green:#1d7a4a}
+:root{--ink:#18213a;--mute:#5a6480;--deep:#16306f;--blue:#1f3f99;--sun:#ffc21a;--line:#e3e7f0;--card:#f4f6fb;--red:#c8372d;--green:#1d7a4a}
 *{box-sizing:border-box}
 body{margin:0;font:15px/1.6 "Noto Sans KR",system-ui,sans-serif;color:var(--ink);background:var(--card)}
-header{background:var(--deep);color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px;position:sticky;top:0;z-index:2}
+header{background:var(--deep);color:#fff;padding:12px 16px;position:sticky;top:0;z-index:3}
+header .row{display:flex;justify-content:space-between;align-items:center;gap:10px;max-width:920px;margin:0 auto}
 header h1{font-size:18px;margin:0}
-header small{color:#cdd6ef}
-main{max-width:900px;margin:0 auto;padding:14px}
-.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
-.bar button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font:inherit;cursor:pointer;min-height:40px}
-.bar button[aria-pressed=true]{background:var(--sun);border-color:var(--sun);font-weight:700}
-.bar .sp{flex:1}
-.count{background:var(--red);color:#fff;border-radius:999px;padding:0 7px;font-size:12px;margin-left:4px}
+header small{color:#cdd6ef;overflow-wrap:anywhere}
+main{max-width:920px;margin:0 auto;padding:14px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.stat{background:#fff;border-radius:14px;padding:12px 14px;border:1px solid var(--line);cursor:pointer;text-align:left;font:inherit}
+.stat b{display:block;font-size:28px;line-height:1.1;color:var(--blue)}
+.stat.hot b{color:var(--red)}
+.stat span{color:var(--mute);font-size:13px}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px;scrollbar-width:none}
+.tabs button,.chips button{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font:inherit;cursor:pointer;min-height:40px}
+.tabs button[aria-pressed=true]{background:var(--deep);color:#fff;border-color:var(--deep);font-weight:700}
+.chips{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.chips button[aria-pressed=true]{background:var(--sun);border-color:var(--sun);font-weight:700}
 .item{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px}
-.item.done{opacity:.6}
-.top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.item.done{opacity:.65}
+.top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}
 .st{font-weight:700;font-size:13px;border-radius:7px;padding:2px 9px;background:#fde4e1;color:var(--red)}
 .done .st{background:#e2f3ea;color:var(--green)}
+.tag{font-size:13px;border-radius:7px;padding:2px 9px;background:var(--card);font-weight:700}
 .meta{color:var(--mute);font-size:13px}
 .msg{white-space:pre-wrap;margin:8px 0;background:var(--card);border-radius:10px;padding:10px 12px}
+.ans{white-space:pre-wrap;margin:8px 0;background:#e2f3ea;border-radius:10px;padding:10px 12px}
 dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:8px 0}
-dt{color:var(--mute)}dd{margin:0}
-textarea{width:100%;font:inherit;border:1px solid #cbd2e2;border-radius:10px;padding:8px 10px;min-height:44px}
+dt{color:var(--mute)}dd{margin:0;overflow-wrap:anywhere}
+label{display:grid;gap:4px;font-weight:500;font-size:14px;margin-bottom:10px}
+input,select,textarea{width:100%;font:inherit;font-weight:400;border:1px solid #cbd2e2;border-radius:10px;padding:8px 10px;min-height:42px;background:#fff}
+textarea{resize:vertical}
+.check{display:flex;align-items:center;gap:8px;font-weight:400}
+.check input{width:20px;height:20px;min-height:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .act{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
-.act button{border:0;border-radius:10px;padding:9px 16px;font:inherit;font-weight:700;cursor:pointer;min-height:42px}
-.ok{background:var(--deep);color:#fff}.ghost{background:var(--card);color:var(--ink)}
-a{color:#1f3f99}
-.empty{color:var(--mute);text-align:center;padding:40px 0}
+.btn{border:0;border-radius:10px;padding:9px 16px;font:inherit;font-weight:700;cursor:pointer;min-height:42px;background:var(--deep);color:#fff}
+.btn.ghost{background:var(--card);color:var(--ink)}
+.btn.danger{background:#fde4e1;color:var(--red)}
+.btn:disabled{opacity:.5}
+.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.panel h2{font-size:16px;margin:0 0 10px}
+.help{color:var(--mute);font-size:13px;margin:-4px 0 10px}
+a{color:var(--blue)}
+.empty{color:var(--mute);text-align:center;padding:30px 0}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:10px;padding:10px 16px;z-index:9;display:none}
+@media(max-width:560px){.grid2{grid-template-columns:1fr}.stat b{font-size:24px}}
 </style>
 </head>
 <body>
-<header><h1>발명센터 접수 관리</h1><small id="who"></small></header>
+<header><div class="row"><h1>발명센터 담당자</h1><small id="who"></small></div></header>
 <main>
-  <div class="bar">
-    <button data-kind="inquiry" aria-pressed="true">문의<span class="count" id="c-inquiry" hidden></span></button>
-    <button data-kind="absence" aria-pressed="false">결석사유서<span class="count" id="c-absence" hidden></span></button>
-    <span class="sp"></span>
-    <button data-filter="open" aria-pressed="true">미처리</button>
-    <button data-filter="all" aria-pressed="false">전체</button>
+  <div class="stats">
+    <button class="stat" data-go="inquiry"><b id="s-inq">-</b><span>미처리 문의</span></button>
+    <button class="stat" data-go="absence"><b id="s-abs">-</b><span>미처리 결석사유서</span></button>
+    <button class="stat" data-go="inquiry"><b id="s-today">-</b><span>오늘 접수</span></button>
+  </div>
+  <div class="tabs" role="tablist">
+    <button data-tab="inquiry" aria-pressed="true">문의</button>
+    <button data-tab="absence" aria-pressed="false">결석사유서</button>
+    <button data-tab="notice" aria-pressed="false">공지</button>
+    <button data-tab="event" aria-pressed="false">일정</button>
+    <button data-tab="page" aria-pressed="false">알림 띠·반 시간</button>
     <button id="reload">새로고침</button>
   </div>
-  <div id="list"><p class="empty">불러오는 중…</p></div>
+  <div id="view"><p class="empty">불러오는 중…</p></div>
 </main>
+<div class="toast" id="toast"></div>
 <script>
-let DATA = null, kind = 'inquiry', filter = 'open';
-const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let D = null, tab = 'inquiry', filter = 'open', editing = null;
 const $ = s => document.querySelector(s);
-
-function load() {
-  $('#list').innerHTML = '<p class="empty">불러오는 중…</p>';
-  google.script.run.withSuccessHandler(d => { DATA = d; $('#who').textContent = d.user; draw(); })
-    .withFailureHandler(e => { $('#list').innerHTML = '<p class="empty">불러오지 못했습니다: ' + esc(e.message) + '</p>'; })
-    .adminList();
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tel = p => `<a href="tel:${esc(String(p).replace(/[^0-9]/g, ''))}">${esc(p)}</a>`;
+const today = () => { const d = new Date(Date.now() + 9 * 3600e3); return d.toISOString().slice(0, 10); };
+function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 2500); }
+function call(fn, ...args) {
+  return new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...args));
 }
+async function load() {
+  $('#view').innerHTML = '<p class="empty">불러오는 중…</p>';
+  try { D = await call('adminLoad'); } catch (e) { $('#view').innerHTML = '<p class="empty">불러오지 못했습니다: ' + esc(e.message) + '</p>'; return; }
+  $('#who').textContent = D.user;
+  $('#s-inq').textContent = D.counts.inquiryOpen; $('#s-inq').parentNode.classList.toggle('hot', D.counts.inquiryOpen > 0);
+  $('#s-abs').textContent = D.counts.absenceOpen; $('#s-abs').parentNode.classList.toggle('hot', D.counts.absenceOpen > 0);
+  $('#s-today').textContent = D.counts.today;
+  draw();
+}
+function setTab(t) { tab = t; editing = null; document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === t)); draw(); window.scrollTo(0, 0); }
 function draw() {
-  ['inquiry', 'absence'].forEach(k => {
-    const n = DATA[k].filter(r => r.status !== '처리 완료').length;
-    const el = $('#c-' + k); el.hidden = !n; el.textContent = n;
-  });
-  const rows = DATA[kind].filter(r => filter === 'all' || r.status !== '처리 완료');
-  if (!rows.length) { $('#list').innerHTML = '<p class="empty">' + (filter === 'open' ? '처리할 접수가 없습니다. 👍' : '접수된 내용이 없습니다.') + '</p>'; return; }
-  $('#list').innerHTML = rows.map(r => {
-    const done = r.status === '처리 완료';
-    const body = kind === 'inquiry'
-      ? `<dl><dt>보호자</dt><dd>${esc(r.parentName)} · <a href="tel:${esc(r.phone.replace(/[^0-9]/g, ''))}">${esc(r.phone)}</a></dd><dt>관련 반</dt><dd>${esc(r.cls)}</dd></dl><div class="msg">${esc(r.message)}</div>`
-      : `<dl><dt>학생</dt><dd>${esc(r.studentName)} (${esc(r.school)} ${esc(r.grade)}학년 · ${esc(r.cls)})</dd><dt>결석일</dt><dd>${esc(r.date)}</dd><dt>사유</dt><dd>${esc(r.reasonType)}</dd><dt>보호자</dt><dd>${esc(r.parentName)} · <a href="tel:${esc(r.phone.replace(/[^0-9]/g, ''))}">${esc(r.phone)}</a></dd><dt>증빙</dt><dd>${/^https:/.test(r.fileUrl) ? `<a href="${esc(r.fileUrl)}">파일 열기</a>` : esc(r.fileUrl || '없음')}</dd></dl><div class="msg">${esc(r.reason)}</div>`;
-    return `<article class="item${done ? ' done' : ''}" data-id="${esc(r.id)}">
-      <div class="top"><span class="st">${esc(r.status)}</span><span class="meta">${esc(r.at)} · ${esc(r.id)}${done ? ` · 처리 ${esc(r.doneAt)}` : ''}</span></div>
-      ${body}
-      <textarea placeholder="담당자 메모 (예: 12/11 전화 회신함)">${esc(r.memo)}</textarea>
-      <div class="act">${done
-        ? '<button class="ghost" data-act="reopen">다시 미처리로</button><button class="ghost" data-act="memo">메모만 저장</button>'
-        : '<button class="ok" data-act="done">처리 완료</button><button class="ghost" data-act="memo">메모만 저장</button>'}</div>
-    </article>`;
-  }).join('');
+  if (!D) return;
+  ({ inquiry: drawInquiry, absence: drawAbsence, notice: drawNotice, event: drawEvent, page: drawPage })[tab]();
 }
-$('#list').addEventListener('click', e => {
+const filterChips = () => `<div class="chips"><button data-filter="open" aria-pressed="${filter === 'open'}">미처리</button><button data-filter="all" aria-pressed="${filter === 'all'}">전체</button></div>`;
+
+/* ---------- 문의 ---------- */
+function drawInquiry() {
+  const rows = D.inquiry.filter(r => filter === 'all' || r.status !== '처리 완료');
+  $('#view').innerHTML = filterChips() + (rows.length ? rows.map(r => {
+    const done = r.status === '처리 완료';
+    return `<article class="item${done ? ' done' : ''}" data-id="${esc(r.id)}">
+      <div class="top"><span class="st">${esc(r.status)}</span><span class="meta">${esc(r.at)} · ${esc(r.id)}</span></div>
+      <dl><dt>보호자</dt><dd>${esc(r.parentName)} · ${tel(r.phone)}</dd>${r.email ? `<dt>이메일</dt><dd>${esc(r.email)}</dd>` : ''}<dt>관련 반</dt><dd>${esc(r.cls)}</dd></dl>
+      <div class="msg">${esc(r.message)}</div>
+      ${r.answer ? `<div class="meta">보낸 답변 (${esc(r.answeredAt)})</div><div class="ans">${esc(r.answer)}</div>` : ''}
+      <label>답변 ${r.email ? '(저장하면 이메일로도 발송됩니다)' : '(학부모가 페이지에서 접수번호로 확인합니다)'}<textarea class="answer" rows="3" placeholder="답변을 적어 주세요">${esc(r.answer)}</textarea></label>
+      <label>담당자 메모 (학부모에게 보이지 않음)<textarea class="memo" rows="1">${esc(r.memo)}</textarea></label>
+      <div class="act">
+        <button class="btn" data-act="answer-done">답변 저장 + 처리 완료</button>
+        ${done ? '<button class="btn ghost" data-act="reopen">다시 미처리로</button>' : '<button class="btn ghost" data-act="done">답변 없이 처리 완료</button>'}
+        <button class="btn ghost" data-act="memo">메모만 저장</button>
+      </div></article>`;
+  }).join('') : `<p class="empty">${filter === 'open' ? '처리할 문의가 없습니다. 👍' : '접수된 문의가 없습니다.'}</p>`);
+}
+/* ---------- 결석사유서 ---------- */
+function drawAbsence() {
+  const rows = D.absence.filter(r => filter === 'all' || r.status !== '처리 완료');
+  $('#view').innerHTML = filterChips() + (rows.length ? rows.map(r => {
+    const done = r.status === '처리 완료';
+    return `<article class="item${done ? ' done' : ''}" data-id="${esc(r.id)}">
+      <div class="top"><span class="st">${esc(r.status)}</span><span class="meta">${esc(r.at)} · ${esc(r.id)}</span></div>
+      <dl><dt>학생</dt><dd>${esc(r.studentName)} (${esc(r.school)} ${esc(r.grade)}학년 · ${esc(r.cls)})</dd><dt>결석일</dt><dd>${esc(r.date)}</dd><dt>사유</dt><dd>${esc(r.reasonType)}</dd><dt>보호자</dt><dd>${esc(r.parentName)} · ${tel(r.phone)}</dd><dt>증빙</dt><dd>${/^https:/.test(r.fileUrl) ? `<a href="${esc(r.fileUrl)}">파일 열기</a>` : esc(r.fileUrl || '없음')}</dd></dl>
+      <div class="msg">${esc(r.reason)}</div>
+      <label>담당자 메모 (예: 공결 인정)<textarea class="memo" rows="1">${esc(r.memo)}</textarea></label>
+      <div class="act">${done ? '<button class="btn ghost" data-act="reopen">다시 미처리로</button>' : '<button class="btn" data-act="done">처리 완료</button>'}<button class="btn ghost" data-act="memo">메모만 저장</button></div>
+    </article>`;
+  }).join('') : `<p class="empty">${filter === 'open' ? '처리할 결석사유서가 없습니다. 👍' : '접수된 결석사유서가 없습니다.'}</p>`);
+}
+/* ---------- 공지 ---------- */
+function drawNotice() {
+  const n = editing || { date: today(), tag: '안내', pinned: '', title: '', body: '' };
+  const tags = ['안내', '변경', '휴강', '선발', '행사', '수료'];
+  $('#view').innerHTML = `<div class="panel"><h2>${n.id ? '공지 고치기' : '새 공지 쓰기'}</h2>
+    <p class="help">저장하면 1분 안에 안내 페이지에 나타납니다. GitHub에 있는 기본 공지는 여기 보이지 않으며, Claude에게 말해 고칠 수 있어요.</p>
+    <div class="grid2"><label>날짜<input type="date" id="n-date" value="${esc(n.date)}"></label>
+    <label>분류<select id="n-tag">${tags.map(t => `<option${t === n.tag ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>
+    <label>제목<input id="n-title" maxlength="100" value="${esc(n.title)}"></label>
+    <label>내용<textarea id="n-body" rows="6">${esc(n.body)}</textarea></label>
+    <label class="check"><input type="checkbox" id="n-pin"${n.pinned === 'Y' ? ' checked' : ''}> 맨 위에 고정</label>
+    <div class="act"><button class="btn" id="n-save">${n.id ? '고친 내용 저장' : '공지 올리기'}</button>${n.id ? '<button class="btn ghost" id="n-cancel">취소</button>' : ''}</div></div>
+    ${D.notices.length ? D.notices.map(x => `<article class="item" data-id="${esc(x.id)}"><div class="top"><span><span class="tag">${x.pinned === 'Y' ? '📌 ' : ''}${esc(x.tag)}</span> <b>${esc(x.title)}</b></span><span class="meta">${esc(x.date)}</span></div><div class="msg">${esc(x.body)}</div><div class="act"><button class="btn ghost" data-act="edit-notice">고치기</button><button class="btn danger" data-act="del-notice">삭제</button></div></article>`).join('') : '<p class="empty">여기서 올린 공지가 아직 없습니다.</p>'}`;
+  $('#n-save').onclick = async e => {
+    e.target.disabled = true;
+    try { await call('adminSaveNotice', { id: n.id || '', date: $('#n-date').value, tag: $('#n-tag').value, title: $('#n-title').value, body: $('#n-body').value, pinned: $('#n-pin').checked }); editing = null; toast('저장했습니다'); await load(); }
+    catch (err) { toast(err.message); e.target.disabled = false; }
+  };
+  if ($('#n-cancel')) $('#n-cancel').onclick = () => { editing = null; draw(); };
+}
+/* ---------- 일정 ---------- */
+function drawEvent() {
+  const v = editing || { date: today(), time: '', title: '', cls: '전체', type: '수업', place: '', note: '', tbd: '' };
+  const opt = (list, cur) => list.map(t => `<option${t === cur ? ' selected' : ''}>${t}</option>`).join('');
+  $('#view').innerHTML = `<div class="panel"><h2>${v.id ? '일정 고치기' : '일정 추가'}</h2>
+    <p class="help">종류를 <b>휴강</b>이나 <b>변경</b>으로 하면 그 주 반별 수업 칸에 빨간 표시가 자동으로 뜹니다. 학부모에게 꼭 알릴 일이면 알림 띠도 함께 바꿔 주세요.</p>
+    <div class="grid2"><label>날짜<input type="date" id="e-date" value="${esc(v.date)}"></label><label>시간 (선택)<input id="e-time" placeholder="16:00" value="${esc(v.time)}"></label></div>
+    <label>일정 이름<input id="e-title" maxlength="100" value="${esc(v.title)}" placeholder="예: 중급반 휴강 (학교 행사)"></label>
+    <div class="grid2"><label>반<select id="e-cls">${opt(['전체', '초급', '중급', '고급'], v.cls)}</select></label><label>종류<select id="e-type">${opt(['수업', '휴강', '변경', '행사', '선발', '발표'], v.type)}</select></label></div>
+    <div class="grid2"><label>장소 (선택)<input id="e-place" value="${esc(v.place)}"></label><label>비고 (선택)<input id="e-note" value="${esc(v.note)}"></label></div>
+    <label class="check"><input type="checkbox" id="e-tbd"${v.tbd === 'Y' ? ' checked' : ''}> 날짜 미정 (그 달 아무 날짜나 고르면 "○월 중"으로 표시)</label>
+    <div class="act"><button class="btn" id="e-save">${v.id ? '고친 내용 저장' : '일정 추가'}</button>${v.id ? '<button class="btn ghost" id="e-cancel">취소</button>' : ''}</div></div>
+    ${D.events.length ? D.events.map(x => `<article class="item" data-id="${esc(x.id)}"><div class="top"><span><span class="tag">${esc(x.type)}</span> <b>${esc(x.title)}</b></span><span class="meta">${esc(x.date)}${x.tbd === 'Y' ? ' (미정)' : ''} ${esc(x.time)} · ${esc(x.cls)}</span></div>${x.place || x.note ? `<div class="meta">${esc([x.place, x.note].filter(Boolean).join(' · '))}</div>` : ''}<div class="act"><button class="btn ghost" data-act="edit-event">고치기</button><button class="btn danger" data-act="del-event">삭제</button></div></article>`).join('') : '<p class="empty">여기서 추가한 일정이 아직 없습니다.</p>'}`;
+  $('#e-save').onclick = async e => {
+    e.target.disabled = true;
+    try { await call('adminSaveEvent', { id: v.id || '', date: $('#e-date').value, time: $('#e-time').value, title: $('#e-title').value, cls: $('#e-cls').value, type: $('#e-type').value, place: $('#e-place').value, note: $('#e-note').value, tbd: $('#e-tbd').checked }); editing = null; toast('저장했습니다'); await load(); }
+    catch (err) { toast(err.message); e.target.disabled = false; }
+  };
+  if ($('#e-cancel')) $('#e-cancel').onclick = () => { editing = null; draw(); };
+}
+/* ---------- 알림 띠·반 시간 ---------- */
+function drawPage() {
+  const p = D.page;
+  const f = (k, ph = '') => `<input data-k="${esc(k)}" value="${esc(p[k])}" placeholder="${esc(ph)}">`;
+  $('#view').innerHTML = `<div class="panel"><h2>맨 위 알림 띠</h2>
+    <p class="help">비워 두면 알림 띠가 GitHub 쪽 기본 알림(있을 때)으로 보입니다. 종료일이 지나면 저절로 사라집니다.</p>
+    <label>문구<textarea data-k="알림 띠 문구" rows="2" placeholder="예: 이번 주 목요일 고급반은 학교 행사로 휴강합니다.">${esc(p['알림 띠 문구'])}</textarea></label>
+    <label>종료일<input type="date" data-k="알림 띠 종료일" value="${esc(p['알림 띠 종료일'])}"></label></div>
+    <div class="panel"><h2>반별 요일·시간</h2>
+    <p class="help">비워 두면 "요일·시간 확정 후 안내"로 보입니다.</p>
+    <label>반 안내 문구 (선택)${f('반 안내 문구', '예: 2027학년도 수업은 4월 6일 개강합니다.')}</label>
+    ${['초급반', '중급반', '고급반'].map(c => `<div class="grid2"><label>${c} 요일${f(c + ' 요일', '예: 월요일')}</label><label>${c} 시간${f(c + ' 시간', '예: 16:00~18:00')}</label></div>`).join('')}</div>
+    <div class="act"><button class="btn" id="p-save">저장</button></div>`;
+  $('#p-save').onclick = async e => {
+    e.target.disabled = true;
+    const page = {}; document.querySelectorAll('[data-k]').forEach(el => page[el.dataset.k] = el.value);
+    try { await call('adminSavePage', page); toast('저장했습니다'); await load(); } catch (err) { toast(err.message); e.target.disabled = false; }
+  };
+}
+
+/* ---------- 버튼 처리 ---------- */
+$('#view').addEventListener('click', async e => {
+  const f = e.target.closest('[data-filter]');
+  if (f) { filter = f.dataset.filter; draw(); return; }
   const b = e.target.closest('button[data-act]'); if (!b) return;
-  const card = b.closest('.item'), id = card.dataset.id, memo = card.querySelector('textarea').value;
-  const row = DATA[kind].find(r => r.id === id);
-  const done = b.dataset.act === 'done' ? true : b.dataset.act === 'reopen' ? false : row.status === '처리 완료';
-  b.disabled = true; b.textContent = '저장 중…';
-  google.script.run.withSuccessHandler(() => {
-    row.status = done ? '처리 완료' : '접수'; row.memo = memo; row.doneAt = done ? '방금' : ''; draw();
-  }).withFailureHandler(err => { alert('저장하지 못했습니다: ' + err.message); draw(); })
-    .adminUpdate(kind, id, done, memo);
+  const card = b.closest('.item'), id = card && card.dataset.id, act = b.dataset.act;
+  if (act === 'edit-notice') { editing = D.notices.find(x => x.id === id); draw(); window.scrollTo(0, 0); return; }
+  if (act === 'edit-event') { editing = D.events.find(x => x.id === id); draw(); window.scrollTo(0, 0); return; }
+  if (act === 'del-notice' || act === 'del-event') {
+    if (!confirm('삭제할까요? 되돌릴 수 없습니다.')) return;
+    b.disabled = true;
+    try { await call(act === 'del-notice' ? 'adminDeleteNotice' : 'adminDeleteEvent', id); toast('삭제했습니다'); await load(); } catch (err) { toast(err.message); b.disabled = false; }
+    return;
+  }
+  const memo = card.querySelector('.memo').value;
+  b.disabled = true;
+  try {
+    if (act === 'answer-done') {
+      const r = await call('adminAnswer', id, card.querySelector('.answer').value, true);
+      await call('adminUpdate', 'inquiry', id, true, memo);
+      toast(r.mailed ? '답변 저장, 이메일 발송했습니다' : '답변을 저장했습니다');
+    } else {
+      const row = D[tab].find(x => x.id === id);
+      const done = act === 'done' ? true : act === 'reopen' ? false : row.status === '처리 완료';
+      await call('adminUpdate', tab, id, done, memo);
+      toast('저장했습니다');
+    }
+    await load();
+  } catch (err) { toast(err.message); b.disabled = false; }
 });
-document.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => { kind = b.dataset.kind; document.querySelectorAll('[data-kind]').forEach(x => x.setAttribute('aria-pressed', x === b)); draw(); });
-document.querySelectorAll('[data-filter]').forEach(b => b.onclick = () => { filter = b.dataset.filter; document.querySelectorAll('[data-filter]').forEach(x => x.setAttribute('aria-pressed', x === b)); draw(); });
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { filter = 'open'; setTab(b.dataset.go); });
 $('#reload').onclick = load;
 load();
 </script>

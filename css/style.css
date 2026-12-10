@@ -168,3 +168,18 @@ a{color:var(--blue)}
 .chat-input input{flex:1;font:inherit;border:1px solid #cbd2e2;border-radius:10px;padding:8px 12px;min-height:44px}
 @media(max-width:560px){.chat{right:12px;bottom:78px}.fab{right:12px;bottom:12px}}
 @media(max-width:560px){.cal .day{min-height:0;aspect-ratio:1/1}}
+
+/* 담당자 버튼 */
+.admin-row{display:flex;justify-content:flex-end;margin-top:calc(-1 * clamp(20px,4vw,52px));margin-bottom:14px}
+.admin-btn{color:#cdd6ef;text-decoration:none;font-size:14px;border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:6px 14px}
+.admin-btn:hover{background:rgba(255,255,255,.12);color:#fff}
+
+/* 답변 확인 */
+.rcpt{font-size:1.15em;background:var(--sun);color:#1a1a1a;padding:0 6px;border-radius:6px}
+#myList{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#myList p{width:100%;margin:0}
+#answerOut{margin-top:14px}
+.answer-card{background:var(--bg);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+.answer-card p{margin:0 0 4px}
+.answer-card .q{white-space:pre-line;background:var(--card);border-radius:10px;padding:10px 12px;margin-bottom:12px}
+.answer-card .a{white-space:pre-line;background:#e2f3ea;border-radius:10px;padding:10px 12px}

@@ -22,13 +22,48 @@
     .then(([notices, schedule, classes, faq]) => ({ notices, schedule, classes, faq }));
   window.SITE_DATA = ready;
 
+  // 담당자 화면(구글 시트)에서 고친 내용 — 마지막으로 받은 내용을 기기에 보관해 두고 먼저 씁니다.
+  const SHEET_KEY = "sheet-content-v1";
+  const cachedSheet = () => { try { return JSON.parse(localStorage.getItem(SHEET_KEY) || "null"); } catch (e) { return null; } };
+  const fetchSheet = () => {
+    if (!CFG.SUBMIT_URL) return Promise.resolve(null);
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 12000);
+    return fetch(CFG.SUBMIT_URL + "?api=content", { signal: ctl.signal })
+      .then(r => r.json())
+      .then(j => { clearTimeout(t); if (!j.ok) return null; try { localStorage.setItem(SHEET_KEY, JSON.stringify(j)); } catch (e) {} return j; })
+      .catch(err => { console.warn("시트 내용을 불러오지 못했습니다", err); return null; });
+  };
+
+  // GitHub 파일 내용(d)과 시트 내용(s)을 합칩니다. 시트 쪽에 값이 있으면 시트가 우선입니다.
+  function merge(d, s) {
+    const today = todayStr();
+    const alertOk = a => a && a.text && !(a.until && today > a.until);
+    const alert = s && alertOk(s.alert) ? Object.assign({ link: "#notices" }, s.alert) : d.notices.alert;
+    const notices = d.notices.notices.concat(((s && s.notices) || []).map(n => Object.assign({}, n, { id: "s-" + n.id })));
+    const events = d.schedule.events.concat((s && s.events) || []);
+    const classes = Object.assign({}, d.classes, {
+      notice: (s && s.classNotice) || d.classes.notice,
+      classes: d.classes.classes.map(k => {
+        const o = s && s.classes && s.classes[k.id];
+        return Object.assign({}, k, o && o.day ? { day: o.day, time: o.time } : {});
+      }),
+    });
+    return { alert, notices, events, classes };
+  }
+  function render(d, s) {
+    const m = merge(d, s);
+    renderAlert(m.alert);
+    renderNotices(m.notices);
+    renderClasses(m.classes, m.events);
+    initSchedule(m.events);
+  }
+
   ready.then(d => {
-    renderAlert(d.notices.alert);
-    renderNotices(d.notices.notices);
-    renderClasses(d.classes, d.schedule.events);
-    initSchedule(d.schedule.events);
+    render(d, cachedSheet());
     renderFaq(d.faq);
     openFromHash();
+    fetchSheet().then(s => { if (s) { render(d, s); openFromHash(); } });
   }).catch(err => {
     console.error(err);
     $("#noticeList").innerHTML = '<p class="muted">안내 정보를 불러오지 못했습니다. 잠시 후 새로고침해 주세요.</p>';
@@ -36,6 +71,7 @@
 
   /* ---------- 알림 띠 ---------- */
   function renderAlert(a) {
+    $("#alert").hidden = true;
     if (!a || !a.text) return;
     if (a.until && todayStr() > a.until) return;
     const key = "alert-closed:" + a.text;
@@ -50,6 +86,7 @@
   function renderNotices(list) {
     const sorted = [...list].sort((a, b) => (b.pinned === true) - (a.pinned === true) || b.date.localeCompare(a.date));
     const SHOW = 5;
+    $("#noticeMore").hidden = true;
     const html = n => `<details class="notice${n.pinned ? " pinned" : ""}" id="notice-${esc(n.id)}">
       <summary><span class="tag ${esc(n.tag)}">${n.pinned ? "📌 " : ""}${esc(n.tag || "공지")}</span><span class="t">${esc(n.title)}</span><span class="d">${fmtFull(n.date)}</span></summary>
       <div class="body">${rich(n.body)}</div></details>`;
@@ -179,8 +216,9 @@
   $("#phoneLink").href = "tel:" + (CFG.PHONE || "").replace(/[^0-9]/g, "");
   $("#faxText").textContent = CFG.FAX || "";
   $("#addrText").textContent = CFG.ADDRESS || "";
-  if (CFG.ADMIN_URL) $("#adminLink").href = CFG.ADMIN_URL;
-  else { const a = $("#adminLink"); a.removeAttribute("href"); a.textContent = "담당자(설정 전)"; }
+  if (CFG.ADMIN_URL) { $("#adminLink").href = CFG.ADMIN_URL; $("#adminTop").href = CFG.ADMIN_URL; }
+  else { $("#adminTop").hidden = true; const a = $("#adminLink"); a.removeAttribute("href"); a.textContent = "담당자(설정 전)"; }
+  [$("#adminLink"), $("#adminTop")].forEach(a => { a.target = "_blank"; a.rel = "noopener"; });
 
   /* ---------- 접수 양식 ---------- */
   const MAX_FILE = 5 * 1024 * 1024;
@@ -216,9 +254,15 @@
         const r = await fetch(CFG.SUBMIT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload) });
         const j = await r.json();
         if (!j.ok) throw new Error(j.error || "fail");
+        const phone4 = String(payload.phone || "").replace(/[^0-9]/g, "").slice(-4);
         form.reset();
         msg.className = "form-msg ok";
-        msg.textContent = kind === "absence" ? "결석사유서가 접수되었습니다. 감사합니다." : "문의가 접수되었습니다. 확인 후 연락드리겠습니다.";
+        if (kind === "inquiry" && j.id) {
+          saveMine({ id: j.id, phone4 });
+          msg.innerHTML = `문의가 접수되었습니다. 접수번호는 <b class="rcpt">${esc(j.id)}</b>입니다.<br>답변은 아래 <a href="#answer">답변 확인</a>에서 접수번호와 전화번호 뒤 4자리로 볼 수 있어요.${payload.email ? " 남기신 이메일로도 보내 드립니다." : ""}`;
+        } else {
+          msg.textContent = kind === "absence" ? "결석사유서가 접수되었습니다. 감사합니다." : "문의가 접수되었습니다. 확인 후 연락드리겠습니다.";
+        }
       } catch (err) {
         console.error(err);
         msg.className = "form-msg err";
@@ -226,6 +270,36 @@
       } finally { btn.disabled = false; }
     });
   }
+  /* ---------- 답변 확인 ---------- */
+  const MINE = "my-inquiries";
+  const getMine = () => { try { return JSON.parse(localStorage.getItem(MINE) || "[]"); } catch (e) { return []; } };
+  function saveMine(x) { try { localStorage.setItem(MINE, JSON.stringify([x, ...getMine().filter(m => m.id !== x.id)].slice(0, 10))); } catch (e) {} drawMine(); }
+  function drawMine() {
+    const mine = getMine();
+    $("#myList").innerHTML = mine.length ? `<p class="muted small">이 기기에서 보낸 문의</p>` + mine.map(m => `<button type="button" class="btn ghost sm" data-id="${esc(m.id)}" data-p4="${esc(m.phone4)}">${esc(m.id)} 답변 보기</button>`).join(" ") : "";
+    $$("#myList button").forEach(b => b.onclick = () => lookup(b.dataset.id, b.dataset.p4));
+  }
+  async function lookup(id, p4) {
+    const out = $("#answerOut");
+    out.innerHTML = '<p class="muted">확인하는 중…</p>';
+    try {
+      const r = await fetch(CFG.SUBMIT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ kind: "lookup", id, phone4: p4 }) });
+      const j = await r.json();
+      if (!j.ok) { out.innerHTML = '<p class="form-msg err">접수번호나 전화번호 뒤 4자리가 맞지 않습니다.</p>'; return; }
+      out.innerHTML = `<div class="answer-card"><p class="muted small">${esc(j.id)} · ${esc(j.at)} 접수</p><div class="q">${esc(j.message)}</div>` +
+        (j.answer ? `<p class="muted small">답변 (${esc(j.answeredAt)})</p><div class="a">${esc(j.answer)}</div>` : '<p class="form-msg">아직 답변이 등록되지 않았습니다. 확인 후 답변드리겠습니다.</p>') + `</div>`;
+    } catch (err) { console.error(err); out.innerHTML = '<p class="form-msg err">확인하지 못했습니다. 잠시 후 다시 시도해 주세요.</p>'; }
+  }
+  if (CFG.SUBMIT_URL && CFG.INQUIRY_OPEN !== false) {
+    drawMine();
+    $("#answerForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const f = e.target;
+      if (!f.checkValidity()) { f.reportValidity(); return; }
+      lookup(f.rid.value.trim().toUpperCase(), f.p4.value.trim());
+    });
+  } else { $("#answer").hidden = true; }
+
   setupForm($("#inquiryForm"), "inquiry", CFG.INQUIRY_OPEN !== false);
   setupForm($("#absenceForm"), "absence", !!CFG.ABSENCE_OPEN);
 })();
