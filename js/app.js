@@ -1,0 +1,231 @@
+(() => {
+  const CFG = window.SITE_CONFIG || {};
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const DOW = ["일", "월", "화", "수", "목", "금", "토"];
+
+  // 한국 시간 기준 오늘(YYYY-MM-DD)
+  const todayStr = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const parse = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+  const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const fmt = s => { const d = parse(s); return `${d.getMonth() + 1}. ${d.getDate()}.(${DOW[d.getDay()]})`; };
+  const fmtFull = s => { const d = parse(s); return `${d.getFullYear()}. ${fmt(s)}`; };
+
+  // 굵게(**…**)만 허용하는 간단한 서식
+  const rich = s => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+  window.richText = rich;
+  window.escHtml = esc;
+
+  const load = name => fetch(`data/${name}.json`, { cache: "no-cache" }).then(r => { if (!r.ok) throw new Error(name); return r.json(); });
+  const ready = Promise.all(["notices", "schedule", "classes", "faq"].map(load))
+    .then(([notices, schedule, classes, faq]) => ({ notices, schedule, classes, faq }));
+  window.SITE_DATA = ready;
+
+  ready.then(d => {
+    renderAlert(d.notices.alert);
+    renderNotices(d.notices.notices);
+    renderClasses(d.classes, d.schedule.events);
+    initSchedule(d.schedule.events);
+    renderFaq(d.faq);
+    openFromHash();
+  }).catch(err => {
+    console.error(err);
+    $("#noticeList").innerHTML = '<p class="muted">안내 정보를 불러오지 못했습니다. 잠시 후 새로고침해 주세요.</p>';
+  });
+
+  /* ---------- 알림 띠 ---------- */
+  function renderAlert(a) {
+    if (!a || !a.text) return;
+    if (a.until && todayStr() > a.until) return;
+    const key = "alert-closed:" + a.text;
+    try { if (localStorage.getItem(key)) return; } catch (e) {}
+    $("#alertText").textContent = a.text;
+    $("#alertText").href = a.link || "#notices";
+    $("#alert").hidden = false;
+    $("#alertClose").onclick = () => { $("#alert").hidden = true; try { localStorage.setItem(key, "1"); } catch (e) {} };
+  }
+
+  /* ---------- 공지 ---------- */
+  function renderNotices(list) {
+    const sorted = [...list].sort((a, b) => (b.pinned === true) - (a.pinned === true) || b.date.localeCompare(a.date));
+    const SHOW = 5;
+    const html = n => `<details class="notice${n.pinned ? " pinned" : ""}" id="notice-${esc(n.id)}">
+      <summary><span class="tag ${esc(n.tag)}">${n.pinned ? "📌 " : ""}${esc(n.tag || "공지")}</span><span class="t">${esc(n.title)}</span><span class="d">${fmtFull(n.date)}</span></summary>
+      <div class="body">${rich(n.body)}</div></details>`;
+    $("#noticeList").innerHTML = sorted.slice(0, SHOW).map(html).join("") || '<p class="muted">등록된 공지가 없습니다.</p>';
+    if (sorted.length > SHOW) {
+      const more = $("#noticeMore");
+      more.hidden = false;
+      more.onclick = () => { $("#noticeList").insertAdjacentHTML("beforeend", sorted.slice(SHOW).map(html).join("")); more.hidden = true; };
+    }
+    const first = $("#noticeList details");
+    if (first && first.classList.contains("pinned")) first.open = true;
+  }
+
+  function openFromHash() {
+    const h = location.hash;
+    if (h.startsWith("#notice-")) { const el = $(h); if (el) { el.open = true; el.scrollIntoView(); } }
+  }
+  window.addEventListener("hashchange", openFromHash);
+  document.addEventListener("click", e => {
+    const a = e.target.closest('a[href^="#notice-"]');
+    if (a) setTimeout(openFromHash, 0);
+  });
+
+  /* ---------- 반별 수업 ---------- */
+  function weekRange() {
+    const t = parse(todayStr());
+    const mon = new Date(t); mon.setDate(t.getDate() - ((t.getDay() + 6) % 7));
+    const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+    return [ymd(mon), ymd(sun)];
+  }
+  function renderClasses(c, events) {
+    $("#season").textContent = c.season || "";
+    $("#classNotice").textContent = c.notice || "";
+    const [ws, we] = weekRange();
+    const weekChanges = events.filter(e => !e.tbd && e.date >= ws && e.date <= we && (e.type === "휴강" || e.type === "변경"));
+    $("#classList").innerHTML = c.classes.map(k => {
+      const mine = weekChanges.filter(e => e.cls === k.id || e.cls === "전체");
+      let status = "";
+      if (k.status) status = `<div class="status warn">${esc(k.status)}</div>`;
+      else if (mine.length) status = mine.map(e => `<div class="status warn">이번 주 ${esc(e.type)}: ${fmt(e.date)} ${esc(e.title)}</div>`).join("");
+      else if (k.day) status = `<div class="status ok">이번 주 정상 수업</div>`;
+      const when = k.day
+        ? `<span class="pill y">${esc(k.day)}</span><span class="pill">${esc(k.time)}</span>`
+        : `<span class="pill tbd">요일·시간 확정 후 안내</span>`;
+      return `<article class="cls"><h3>${esc(k.name)}<span>${esc(k.grade)}</span></h3><div class="when">${when}</div>${status}<ul>${(k.topics || []).map(t => `<li>${esc(t)}</li>`).join("")}</ul></article>`;
+    }).join("");
+  }
+
+  /* ---------- 전체 일정 ---------- */
+  function initSchedule(events) {
+    let cls = "전체", view = "list", showPast = false;
+    const t = parse(todayStr());
+    let calY = t.getFullYear(), calM = t.getMonth();
+    const sorted = [...events].sort((a, b) => a.date.localeCompare(b.date));
+    const pick = () => sorted.filter(e => cls === "전체" || e.cls === cls || e.cls === "전체");
+    const clsLabel = c => c === "전체" ? "전체" : c + "반";
+    const evHtml = e => {
+      const today = todayStr();
+      const cl = e.tbd ? "" : e.date < today ? " past" : e.date === today ? " today" : "";
+      const date = e.tbd ? `${parse(e.date).getMonth() + 1}월 중<small>날짜 미정</small>` : `${fmt(e.date)}${e.time ? `<small>${esc(e.time)}</small>` : ""}`;
+      const meta = [clsLabel(e.cls), e.place, e.note].filter(Boolean).map(esc).join(" · ");
+      return `<div class="ev${cl}"><div class="date">${date}</div><div class="what"><span class="tag ${esc(e.type)}">${esc(e.type)}</span> <b>${esc(e.title)}</b><div class="meta">${meta}</div></div></div>`;
+    };
+    function drawList() {
+      const today = todayStr();
+      const all = pick();
+      const past = all.filter(e => !e.tbd && e.date < today);
+      const list = showPast ? all : all.filter(e => e.tbd || e.date >= today);
+      let html = "", lastMonth = "";
+      for (const e of list) {
+        const m = e.date.slice(0, 7);
+        if (m !== lastMonth) { const d = parse(e.date); html += `<div class="month">${d.getFullYear()}년 ${d.getMonth() + 1}월</div>`; lastMonth = m; }
+        html += evHtml(e);
+      }
+      if (!list.length) html = '<p class="muted">예정된 일정이 없습니다.</p>';
+      if (past.length) html += `<button type="button" class="btn ghost sm past-toggle" id="pastToggle">${showPast ? "지난 일정 숨기기" : `지난 일정 보기 (${past.length})`}</button>`;
+      $("#schedList").innerHTML = html;
+      const pt = $("#pastToggle"); if (pt) pt.onclick = () => { showPast = !showPast; drawList(); };
+    }
+    function drawCal(selected) {
+      const first = new Date(calY, calM, 1);
+      const days = new Date(calY, calM + 1, 0).getDate();
+      $("#calTitle").textContent = `${calY}년 ${calM + 1}월`;
+      const evs = pick().filter(e => !e.tbd);
+      const today = todayStr();
+      let html = DOW.map(d => `<div class="dow">${d}</div>`).join("");
+      for (let i = 0; i < first.getDay(); i++) html += '<div class="day blank"></div>';
+      for (let d = 1; d <= days; d++) {
+        const ds = ymd(new Date(calY, calM, d));
+        const on = evs.filter(e => e.date === ds);
+        const dots = on.map(e => `<i class="${e.type === "휴강" || e.type === "변경" ? "warn" : ""}"></i>`).join("");
+        html += `<button type="button" class="day${on.length ? " has" : ""}${ds === today ? " today" : ""}${ds === selected ? " sel" : ""}" data-d="${ds}" ${on.length ? "" : 'tabindex="-1"'} aria-label="${calM + 1}월 ${d}일${on.length ? `, 일정 ${on.length}개` : ""}">${d}<span class="dots">${dots}</span></button>`;
+      }
+      $("#calGrid").innerHTML = html;
+      const monthStr = `${calY}-${String(calM + 1).padStart(2, "0")}`;
+      const tbd = pick().filter(e => e.tbd && e.date.startsWith(monthStr));
+      const sel = selected ? evs.filter(e => e.date === selected) : [];
+      $("#calDay").innerHTML = sel.map(evHtml).join("") + (tbd.length ? tbd.map(evHtml).join("") : "") ||
+        (evs.some(e => e.date.startsWith(monthStr)) ? '<p class="muted small">점이 있는 날짜를 누르면 일정을 볼 수 있어요.</p>' : '<p class="muted small">이 달에는 일정이 없습니다.</p>');
+      $$("#calGrid .day.has").forEach(b => b.onclick = () => drawCal(b.dataset.d));
+    }
+    const draw = () => { $("#schedList").hidden = view !== "list"; $("#schedCal").hidden = view !== "cal"; view === "list" ? drawList() : drawCal(); };
+    $$("#clsFilter button").forEach(b => b.onclick = () => { cls = b.dataset.cls; $$("#clsFilter button").forEach(x => x.setAttribute("aria-pressed", x === b)); draw(); });
+    $$(".seg button").forEach(b => b.onclick = () => { view = b.dataset.view; $$(".seg button").forEach(x => x.setAttribute("aria-pressed", x === b)); draw(); });
+    $("#calPrev").onclick = () => { calM--; if (calM < 0) { calM = 11; calY--; } drawCal(); };
+    $("#calNext").onclick = () => { calM++; if (calM > 11) { calM = 0; calY++; } drawCal(); };
+    draw();
+  }
+
+  /* ---------- FAQ ---------- */
+  function renderFaq(faq) {
+    let cat = "전체";
+    const cats = ["전체", ...faq.categories];
+    $("#faqCats").innerHTML = cats.map(c => `<button type="button" data-cat="${esc(c)}" aria-pressed="${c === cat}">${esc(c)}</button>`).join("");
+    const draw = () => {
+      $("#faqList").innerHTML = faq.items.filter(i => cat === "전체" || i.cat === cat).map(i =>
+        `<details id="faq-${esc(i.id)}"><summary>${esc(i.q)}</summary><div class="a">${rich(i.a)}${linksHtml(i.links)}</div></details>`).join("");
+    };
+    $$("#faqCats button").forEach(b => b.onclick = () => { cat = b.dataset.cat; $$("#faqCats button").forEach(x => x.setAttribute("aria-pressed", x === b)); draw(); });
+    draw();
+  }
+  const linksHtml = links => links && links.length ? `<div class="links">${links.map(l => `<a href="${esc(l.href)}">${esc(l.label)}</a>`).join("")}</div>` : "";
+  window.faqLinksHtml = linksHtml;
+
+  /* ---------- 연락처 ---------- */
+  $("#phoneLink").textContent = CFG.PHONE || "";
+  $("#phoneLink").href = "tel:" + (CFG.PHONE || "").replace(/[^0-9]/g, "");
+  $("#faxText").textContent = CFG.FAX || "";
+  $("#addrText").textContent = CFG.ADDRESS || "";
+  if (CFG.ADMIN_URL) $("#adminLink").href = CFG.ADMIN_URL;
+  else { const a = $("#adminLink"); a.removeAttribute("href"); a.textContent = "담당자(설정 전)"; }
+
+  /* ---------- 접수 양식 ---------- */
+  const MAX_FILE = 5 * 1024 * 1024;
+  const readFile = f => new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res({ name: f.name, type: f.type || "application/octet-stream", data: String(r.result).split(",")[1] });
+    r.onerror = rej; r.readAsDataURL(f);
+  });
+
+  function setupForm(form, kind, open) {
+    const msg = $(".form-msg", form);
+    if (!open || !CFG.SUBMIT_URL) {
+      form.classList.add("is-closed");
+      $(".closed", form).hidden = false;
+      if (open && !CFG.SUBMIT_URL) $(".closed", form).textContent = "접수 준비 중입니다. 급한 일은 전화로 연락해 주세요.";
+      return;
+    }
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      msg.className = "form-msg"; msg.textContent = "";
+      if (!form.checkValidity()) { form.reportValidity(); return; }
+      const fd = new FormData(form);
+      const payload = { kind };
+      for (const [k, v] of fd.entries()) if (!(v instanceof File)) payload[k] = String(v).trim();
+      const file = fd.get("file");
+      const btn = $("button[type=submit]", form);
+      try {
+        if (file && file.size) {
+          if (file.size > MAX_FILE) { msg.className = "form-msg err"; msg.textContent = "첨부 파일은 5MB 이하만 보낼 수 있어요."; return; }
+          payload.file = await readFile(file);
+        }
+        btn.disabled = true; msg.textContent = "보내는 중…";
+        const r = await fetch(CFG.SUBMIT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload) });
+        const j = await r.json();
+        if (!j.ok) throw new Error(j.error || "fail");
+        form.reset();
+        msg.className = "form-msg ok";
+        msg.textContent = kind === "absence" ? "결석사유서가 접수되었습니다. 감사합니다." : "문의가 접수되었습니다. 확인 후 연락드리겠습니다.";
+      } catch (err) {
+        console.error(err);
+        msg.className = "form-msg err";
+        msg.textContent = `보내지 못했습니다. 잠시 후 다시 시도하시거나 전화(${CFG.PHONE})로 연락해 주세요.`;
+      } finally { btn.disabled = false; }
+    });
+  }
+  setupForm($("#inquiryForm"), "inquiry", CFG.INQUIRY_OPEN !== false);
+  setupForm($("#absenceForm"), "absence", !!CFG.ABSENCE_OPEN);
+})();
