@@ -256,10 +256,11 @@
         if (!j.ok) throw new Error(j.error || "fail");
         const phone4 = String(payload.phone || "").replace(/[^0-9]/g, "").slice(-4);
         form.reset();
+        form.querySelectorAll("input:disabled").forEach(i => { i.disabled = false; i.required = true; });
         msg.className = "form-msg ok";
         if (kind === "inquiry" && j.id) {
           saveMine({ id: j.id, phone4 });
-          msg.innerHTML = `문의가 접수되었습니다. 접수번호는 <b class="rcpt">${esc(j.id)}</b>입니다.<br>답변은 아래 <a href="#answer">답변 확인</a>에서 접수번호와 전화번호 뒤 4자리로 볼 수 있어요.${payload.email ? " 남기신 이메일로도 보내 드립니다." : ""}`;
+          msg.innerHTML = `문의가 접수되었습니다. 접수번호는 <b class="rcpt">${esc(j.id)}</b>입니다.<br>평일 기준 3일 이내에 답변드리려고 해요.<br>${payload.email ? "답변이 등록되면 남기신 이메일로 보내 드리고, " : ""}아래 <a href="#answer">답변 확인</a>에서 접수번호와 전화번호 뒤 4자리로도 볼 수 있어요.`;
         } else {
           msg.textContent = kind === "absence" ? "결석사유서가 접수되었습니다. 감사합니다." : "문의가 접수되었습니다. 확인 후 연락드리겠습니다.";
         }
@@ -321,6 +322,8 @@
     });
   } else { $("#answer").hidden = true; }
 
+  const noEmail = $("#noEmail"), emailIn = $('#inquiryForm [name=email]');
+  noEmail.onchange = () => { emailIn.required = !noEmail.checked; emailIn.disabled = noEmail.checked; if (noEmail.checked) emailIn.value = ""; };
   setupForm($("#inquiryForm"), "inquiry", CFG.INQUIRY_OPEN !== false);
   setupForm($("#absenceForm"), "absence", !!CFG.ABSENCE_OPEN);
 })();

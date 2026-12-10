@@ -95,7 +95,7 @@
   <section id="contact" class="band"><div class="wrap two">
     <div>
       <h2>문의하기</h2>
-      <p class="lead">남겨 주신 문의는 담당 교사가 확인한 뒤 연락드립니다. 수업 시간 중에는 답변이 늦을 수 있어요.</p>
+      <p class="lead">남겨 주신 문의는 담당 교사가 확인한 뒤 <b>평일 기준 3일 이내</b>에 답변드리려고 해요. 답변은 이메일로 보내 드리고, 이 페이지의 '답변 확인'에서도 볼 수 있어요.</p>
       <dl class="info">
         <dt>전화</dt><dd><a id="phoneLink"></a></dd>
         <dt>팩스</dt><dd id="faxText"></dd>
@@ -105,8 +105,9 @@
     <form id="inquiryForm" class="form" novalidate>
       <div class="closed" hidden>문의 접수 준비 중입니다. 급한 일은 전화로 연락해 주세요.</div>
       <label>보호자 성함 <input name="parentName" required maxlength="30" autocomplete="name"></label>
+      <label>답변 받을 이메일 <input name="email" type="email" required maxlength="100" autocomplete="email" placeholder="답변이 등록되면 이 주소로 보내 드려요"></label>
+      <label class="check small"><input type="checkbox" id="noEmail"> 이메일이 없어요 (페이지의 '답변 확인'에서 볼게요)</label>
       <label>연락받을 전화번호 <input name="phone" required maxlength="20" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"></label>
-      <label>이메일 (선택 · 남기시면 답변을 메일로도 보내 드려요) <input name="email" type="email" maxlength="100" autocomplete="email"></label>
       <label>관련 반
         <select name="cls" required>
           <option value="">선택해 주세요</option><option>초급반</option><option>중급반</option><option>고급반</option><option>지원·선발 관련</option><option>기타</option>
