@@ -13,7 +13,11 @@
   const fmtFull = s => { const d = parse(s); return `${d.getFullYear()}. ${fmt(s)}`; };
 
   // 굵게(**…**)만 허용하는 간단한 서식
-  const rich = s => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+  // '이담초등학교 홈페이지' 문구는 설정에 주소가 있으면 링크로 바꿉니다.
+  const homeLink = h => CFG.SCHOOL_HOMEPAGE
+    ? h.replace(/이담초등학교 홈페이지/g, `<a href="${esc(CFG.SCHOOL_HOMEPAGE)}" target="_blank" rel="noopener">이담초등학교 홈페이지</a>`)
+    : h;
+  const rich = s => homeLink(esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>"));
   window.richText = rich;
   window.escHtml = esc;
 

@@ -11,5 +11,5 @@ window.SITE_CONFIG = {
   PHONE: "031-859-9758",
   FAX: "031-859-9762",
   ADDRESS: "경기도 동두천시 이담로 21 이담초등학교",
-  SCHOOL_HOMEPAGE: "" // 이담초 홈페이지 주소(합격자 발표 링크). 비워 두면 링크 없이 표시됩니다.
+  SCHOOL_HOMEPAGE: "https://idam-e.goedy.kr/idam-e/main.do" // 이담초 홈페이지 주소(합격자 발표 링크). 비워 두면 링크 없이 표시됩니다.
 };
